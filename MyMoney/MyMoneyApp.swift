@@ -37,8 +37,9 @@ struct NativeWebView: UIViewRepresentable {
                   !queue.isEmpty,
                   let data = try? JSONSerialization.data(withJSONObject: queue),
                   let json = String(data: data, encoding: .utf8) else { return }
-            webView?.evaluateJavaScript("window.receiveNativeEntries && window.receiveNativeEntries(\(json));") { _, error in
-                if error == nil { UserDefaults.standard.removeObject(forKey: "myMoneyQuickEntries") }
+            webView?.evaluateJavaScript("window.receiveNativeEntries ? window.receiveNativeEntries(\(json)) : -1;") { result, error in
+                guard error == nil, let count = result as? Int, count >= 0 else { return }
+                UserDefaults.standard.removeObject(forKey: "myMoneyQuickEntries")
             }
         }
     }
