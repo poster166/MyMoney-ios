@@ -88,7 +88,7 @@ struct QuickAddIntent: AppIntent {
 
     @Parameter(title: "Amount (₹)") var amount: Double
     @Parameter(title: "Entry type") var entryType: QuickEntryKind
-    @Parameter(title: "Category", optionsProvider: QuickCategoryOptions()) var category: String?
+    @Parameter(title: "Category", optionsProvider: QuickCategoryOptions()) var category: String
     @Parameter(title: "Person") var person: String?
     @Parameter(title: "Loan activity") var loanAction: LoanAction?
     @Parameter(title: "Discount (₹)") var discount: Double?
@@ -105,11 +105,22 @@ struct QuickAddIntent: AppIntent {
 
         switch entryType {
         case .expense, .income:
-            guard let selectedCategory = category, !selectedCategory.isEmpty else {
+            guard !category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw $category.needsValueError(IntentDialog("Choose a category."))
             }
+            let validCategories = entryType == .income
+                ? ["Allowance", "Salary", "Freelance", "Business", "Gift", "Interest", "Refund", "Investment return", "Other"]
+                : ["College commute - Valsad Bardoli bus", "Local transport - auto/rikshaw",
+                   "College food - meals", "Tea/coffee/snacks", "Stationary/printing",
+                   "College projects/events", "Mobile recharge/data", "Personal care/grooming",
+                   "Friends/social outings", "Clothing/accesories", "Entertainment/games",
+                   "Health/medicines", "Subscriptions/apps", "Gifts/celebration",
+                   "Household/miscellanous", "Other"]
+            guard validCategories.contains(category) else {
+                throw $category.needsValueError(IntentDialog("Choose a category for the selected entry type."))
+            }
             savedType = entryType == .income ? "Income" : "Expense"
-            savedCategory = selectedCategory
+            savedCategory = category
         case .loan:
             let selectedPerson = try await $person.requestValue(IntentDialog("Who is this loan activity with?"))
             let selectedAction = try await $loanAction.requestValue(IntentDialog("Choose the loan activity."))
