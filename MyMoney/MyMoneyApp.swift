@@ -187,7 +187,10 @@ struct QuickAddIntent: AppIntent {
             let isRepayment = action == .repaymentMade || action == .repaymentReceived
             var discountValue = 0.0
             if isRepayment {
-                let enteredDiscount = try await $discount.requestValue("Enter the discount amount, or say skip if there is no discount.")
+                let discountPrompt = action == .repaymentMade
+                    ? "Enter the discount received, or say skip if there is none."
+                    : "Enter the discount allowed, or say skip if there is none."
+                let enteredDiscount = try await $discount.requestValue(discountPrompt)
                 discountValue = enteredDiscount ?? 0
                 guard discountValue.isFinite, discountValue >= 0, discountValue <= amountValue else {
                     return .result(dialog: "Enter a valid discount amount no greater than the repayment amount.")
