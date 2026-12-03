@@ -199,8 +199,8 @@ struct QuickAddIntent: AppIntent {
                     : "Enter the discount allowed, or say skip if there is none."
                 let enteredDiscount = try await $discount.requestValue(IntentDialog(stringLiteral: discountPrompt))
                 discountValue = enteredDiscount
-                guard discountValue.isFinite, discountValue >= 0, discountValue <= amountValue else {
-                    return .result(dialog: "Enter a valid discount amount no greater than the repayment amount.")
+                guard discountValue.isFinite, discountValue >= 0 else {
+                    return .result(dialog: "Enter a valid non-negative discount amount.")
                 }
             }
 
