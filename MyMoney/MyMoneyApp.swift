@@ -3,14 +3,8 @@ import WebKit
 import AppIntents
 import UIKit
 
-@main struct MyMoneyApp: App {
-    var body: some Scene { WindowGroup { ContentView() } }
-}
-struct ContentView: View {
-    var body: some View {
-        NativeWebView().ignoresSafeArea(edges: .bottom).preferredColorScheme(.dark)
-    }
-}
+@main struct MyMoneyApp: App { var body: some Scene { WindowGroup { ContentView() } } }
+struct ContentView: View { var body: some View { NativeWebView().ignoresSafeArea(edges: .bottom).preferredColorScheme(.dark) } }
 struct NativeWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -22,9 +16,7 @@ struct NativeWebView: UIViewRepresentable {
         web.backgroundColor = UIColor(red: 16/255, green: 17/255, blue: 20/255, alpha: 1)
         web.scrollView.backgroundColor = web.backgroundColor
         context.coordinator.webView = web
-        if let url = Bundle.main.url(forResource: "MyMoney", withExtension: "html") {
-            web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
-        }
+        if let url = Bundle.main.url(forResource: "MyMoney", withExtension: "html") { web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent()) }
         return web
     }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
@@ -32,41 +24,16 @@ struct NativeWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler {
         weak var webView: WKWebView?
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.name == "nativeReady",
-                  let queue = UserDefaults.standard.array(forKey: "myMoneyQuickEntries"),
-                  !queue.isEmpty,
-                  let data = try? JSONSerialization.data(withJSONObject: queue),
-                  let json = String(data: data, encoding: .utf8) else { return }
+            guard message.name == "nativeReady", let queue = UserDefaults.standard.array(forKey: "myMoneyQuickEntries"), !queue.isEmpty,
+                  let data = try? JSONSerialization.data(withJSONObject: queue), let json = String(data: data, encoding: .utf8) else { return }
             webView?.evaluateJavaScript("window.receiveNativeEntries ? window.receiveNativeEntries(\(json)) : -1;") { result, error in
-                guard error == nil, let count = result as? Int, count >= 0 else { return }
+                guard error == nil, let number = result as? NSNumber, number.intValue >= 0 else { return }
                 UserDefaults.standard.removeObject(forKey: "myMoneyQuickEntries")
             }
         }
     }
 }
-enum QuickEntryKind: String, AppEnum {
-    case expense = "Expense"
-    case income = "Income"
-    case loan = "Loan"
-    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Entry type")
-    static var caseDisplayRepresentations: [QuickEntryKind: DisplayRepresentation] = [
-        .expense: "Expense", .income: "Income", .loan: "Loan"
-    ]
-}
-
-enum LoanAction: String, AppEnum {
-    case moneyLent = "Money lent"
-    case moneyBorrowed = "Money borrowed"
-    case repaymentMade = "Repayment made"
-    case repaymentReceived = "Repayment received"
-    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Loan activity")
-    static var caseDisplayRepresentations: [LoanAction: DisplayRepresentation] = [
-        .moneyLent: "Money lent", .moneyBorrowed: "Money borrowed",
-        .repaymentMade: "Repayment made", .repaymentReceived: "Repayment received"
-    ]
-}
-
-enum QuickCategory: String, AppEnum {
+enum ExpenseCategory: String, AppEnum {
     case collegeCommute = "College commute - Valsad Bardoli bus"
     case localTransport = "Local transport - auto/rikshaw"
     case collegeFood = "College food - meals"
@@ -82,6 +49,19 @@ enum QuickCategory: String, AppEnum {
     case subscriptionsApps = "Subscriptions/apps"
     case giftsCelebration = "Gifts/celebration"
     case householdMiscellaneous = "Household/miscellanous"
+    case other = "Other"
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Expense category")
+    static var caseDisplayRepresentations: [ExpenseCategory: DisplayRepresentation] = [
+        .collegeCommute: "College commute - Valsad Bardoli bus", .localTransport: "Local transport - auto/rikshaw",
+        .collegeFood: "College food - meals", .teaCoffeeSnacks: "Tea/coffee/snacks", .stationaryPrinting: "Stationary/printing",
+        .collegeProjectsEvents: "College projects/events", .mobileRechargeData: "Mobile recharge/data",
+        .personalCareGrooming: "Personal care/grooming", .friendsSocialOutings: "Friends/social outings",
+        .clothingAccessories: "Clothing/accesories", .entertainmentGames: "Entertainment/games",
+        .healthMedicines: "Health/medicines", .subscriptionsApps: "Subscriptions/apps", .giftsCelebration: "Gifts/celebration",
+        .householdMiscellaneous: "Household/miscellanous", .other: "Other"
+    ]
+}
+enum IncomeCategory: String, AppEnum {
     case allowance = "Allowance"
     case salary = "Salary"
     case freelance = "Freelance"
@@ -91,92 +71,50 @@ enum QuickCategory: String, AppEnum {
     case refund = "Refund"
     case investmentReturn = "Investment return"
     case other = "Other"
-    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Category")
-    static var caseDisplayRepresentations: [QuickCategory: DisplayRepresentation] = [
-        .collegeCommute: "College commute - Valsad Bardoli bus", .localTransport: "Local transport - auto/rikshaw",
-        .collegeFood: "College food - meals", .teaCoffeeSnacks: "Tea/coffee/snacks",
-        .stationaryPrinting: "Stationary/printing", .collegeProjectsEvents: "College projects/events",
-        .mobileRechargeData: "Mobile recharge/data", .personalCareGrooming: "Personal care/grooming",
-        .friendsSocialOutings: "Friends/social outings", .clothingAccessories: "Clothing/accesories",
-        .entertainmentGames: "Entertainment/games", .healthMedicines: "Health/medicines",
-        .subscriptionsApps: "Subscriptions/apps", .giftsCelebration: "Gifts/celebration",
-        .householdMiscellaneous: "Household/miscellanous", .allowance: "Allowance",
-        .salary: "Salary", .freelance: "Freelance", .business: "Business", .gift: "Gift",
-        .interest: "Interest", .refund: "Refund", .investmentReturn: "Investment return", .other: "Other"
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Income category")
+    static var caseDisplayRepresentations: [IncomeCategory: DisplayRepresentation] = [
+        .allowance: "Allowance", .salary: "Salary", .freelance: "Freelance", .business: "Business",
+        .gift: "Gift", .interest: "Interest", .refund: "Refund", .investmentReturn: "Investment return", .other: "Other"
     ]
 }
-
-struct QuickAddIntent: AppIntent {
-    static var title: LocalizedStringResource = "Quick Add to My Money"
-    static var description = IntentDescription("Add an income, expense, or loan activity to My Money.")
-
+private func saveQuickEntry(type: String, amount: Double, category: String) {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = .current
+    formatter.dateFormat = "yyyy-MM-dd"
+    let entry: [String: Any] = ["id": UUID().uuidString, "type": type, "amount": amount, "category": category,
+                                "person": "", "discount": 0, "note": "", "date": formatter.string(from: Date())]
+    var queue = UserDefaults.standard.array(forKey: "myMoneyQuickEntries") as? [[String: Any]] ?? []
+    queue.append(entry)
+    UserDefaults.standard.set(queue, forKey: "myMoneyQuickEntries")
+}
+struct AddExpenseIntent: AppIntent {
+    static var title: LocalizedStringResource = "Add Expense to My Money"
+    static var description = IntentDescription("Record an expense using expense categories only.")
+    static var openAppWhenRun: Bool = true
     @Parameter(title: "Amount (₹)") var amount: Double
-    @Parameter(title: "Entry type") var entryType: QuickEntryKind
-    @Parameter(title: "Category") var category: QuickCategory?
-    @Parameter(title: "Person") var person: String?
-    @Parameter(title: "Loan activity") var loanAction: LoanAction?
-    @Parameter(title: "Discount (₹)") var discount: Double?
-
+    @Parameter(title: "Expense category") var category: ExpenseCategory
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard amount.isFinite, amount > 0 else {
-            return .result(dialog: "Enter an amount greater than zero.")
-        }
-
-        let savedType: String
-        let savedCategory: String
-        var savedPerson = ""
-        var savedDiscount = 0.0
-
-        switch entryType {
-        case .expense, .income:
-            let selectedCategory = try await $category.requestValue(IntentDialog("Choose a category."))
-            let incomeCategories = ["Allowance", "Salary", "Freelance", "Business", "Gift", "Interest", "Refund", "Investment return", "Other"]
-            let expenseCategories = ["College commute - Valsad Bardoli bus", "Local transport - auto/rikshaw",
-                "College food - meals", "Tea/coffee/snacks", "Stationary/printing",
-                "College projects/events", "Mobile recharge/data", "Personal care/grooming",
-                "Friends/social outings", "Clothing/accesories", "Entertainment/games",
-                "Health/medicines", "Subscriptions/apps", "Gifts/celebration",
-                "Household/miscellanous", "Other"]
-            let validCategories = entryType == .income ? incomeCategories : expenseCategories
-            guard validCategories.contains(selectedCategory.rawValue) else {
-                throw $category.needsValueError(IntentDialog("Choose a category for the selected entry type."))
-            }
-            savedType = entryType == .income ? "Income" : "Expense"
-            savedCategory = selectedCategory.rawValue
-        case .loan:
-            let selectedPerson = try await $person.requestValue(IntentDialog("Who is this loan activity with?"))
-            let selectedAction = try await $loanAction.requestValue(IntentDialog("Choose the loan activity."))
-            savedPerson = selectedPerson
-            savedType = selectedAction.rawValue
-            savedCategory = ""
-            if selectedAction == .repaymentMade || selectedAction == .repaymentReceived {
-                let selectedDiscount = try await $discount.requestValue(IntentDialog("Enter the discount amount, or enter zero if there is no discount."))
-                guard selectedDiscount.isFinite, selectedDiscount >= 0 else {
-                    return .result(dialog: "Discount cannot be negative.")
-                }
-                savedDiscount = selectedDiscount
-            }
-        }
-
-        let df = DateFormatter()
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.timeZone = .current
-        df.dateFormat = "yyyy-MM-dd"
-        let item: [String: Any] = [
-            "id": Int(Date().timeIntervalSince1970 * 1000),
-            "type": savedType, "amount": amount, "category": savedCategory,
-            "person": savedPerson, "discount": savedDiscount,
-            "note": "", "date": df.string(from: Date())
-        ]
-        var queue = UserDefaults.standard.array(forKey: "myMoneyQuickEntries") as? [[String: Any]] ?? []
-        queue.append(item)
-        UserDefaults.standard.set(queue, forKey: "myMoneyQuickEntries")
-        return .result(dialog: "Saved. Open My Money to sync the entry.")
+        guard amount.isFinite, amount > 0 else { return .result(dialog: "Enter an amount greater than zero.") }
+        saveQuickEntry(type: "Expense", amount: amount, category: category.rawValue)
+        return .result(dialog: "Expense saved. My Money is opening to sync it.")
+    }
+}
+struct AddIncomeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Add Income to My Money"
+    static var description = IntentDescription("Record income using income categories only.")
+    static var openAppWhenRun: Bool = true
+    @Parameter(title: "Amount (₹)") var amount: Double
+    @Parameter(title: "Income category") var category: IncomeCategory
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard amount.isFinite, amount > 0 else { return .result(dialog: "Enter an amount greater than zero.") }
+        saveQuickEntry(type: "Income", amount: amount, category: category.rawValue)
+        return .result(dialog: "Income saved. My Money is opening to sync it.")
     }
 }
 struct MyMoneyShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: QuickAddIntent(), phrases: ["Add an entry in \(.applicationName)"],
-                    shortTitle: "Quick Add", systemImageName: "indianrupeesign.circle")
+        AppShortcut(intent: AddExpenseIntent(), phrases: ["Add an expense in \(.applicationName)"], shortTitle: "Add Expense", systemImageName: "minus.circle")
+        AppShortcut(intent: AddIncomeIntent(), phrases: ["Add income in \(.applicationName)"], shortTitle: "Add Income", systemImageName: "plus.circle")
     }
 }
