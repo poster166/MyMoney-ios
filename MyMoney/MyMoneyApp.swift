@@ -174,7 +174,7 @@ struct QuickAddIntent: AppIntent {
                 return .result(dialog: "Please choose a valid category for the selected entry type.")
             }
             let noteValue = try await $note.requestValue("Would you like to add an optional note? Say skip if you don't need one.")
-            saveQuickEntry(type: kind.rawValue, amount: amountValue, category: selectedCategory, note: noteValue ?? "")
+            saveQuickEntry(type: kind.rawValue, amount: amountValue, category: selectedCategory, note: noteValue)
 
         case .loan:
             let action = try await $loanAction.requestValue("Is it money lent, money borrowed, repayment made or repayment received?")
@@ -190,7 +190,7 @@ struct QuickAddIntent: AppIntent {
                 let discountPrompt = action == .repaymentMade
                     ? "Enter the discount received, or say skip if there is none."
                     : "Enter the discount allowed, or say skip if there is none."
-                let enteredDiscount = try await $discount.requestValue(discountPrompt)
+                let enteredDiscount = try await $discount.requestValue(IntentDialog(stringLiteral: discountPrompt))
                 discountValue = enteredDiscount ?? 0
                 guard discountValue.isFinite, discountValue >= 0, discountValue <= amountValue else {
                     return .result(dialog: "Enter a valid discount amount no greater than the repayment amount.")
