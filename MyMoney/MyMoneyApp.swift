@@ -65,7 +65,7 @@ struct NativeWebView: UIViewRepresentable {
                   let data = try? JSONSerialization.data(withJSONObject: queue),
                   let json = String(data: data, encoding: .utf8) else { return }
 
-            webView.evaluateJavaScript("window.receiveNativeEntries ? window.receiveNativeEntries(\\(json)) : -1;") { result, error in
+            webView.evaluateJavaScript("window.receiveNativeEntries ? window.receiveNativeEntries(\(json)) : -1;") { result, error in
                 guard error == nil, let number = result as? NSNumber, number.intValue >= 0 else { return }
                 UserDefaults.standard.removeObject(forKey: quickQueueKey)
             }
@@ -109,7 +109,7 @@ private let incomeCategories = [
 ]
 
 struct QuickCategoryOptions: DynamicOptionsProvider {
-    @IntentParameterDependency<QuickAddIntent>(\\.$entryType) var intent
+    @IntentParameterDependency<QuickAddIntent>(\.$entryType) var intent
     func results() async throws -> [String] {
         switch intent?.entryType {
         case .expense: return expenseCategories
