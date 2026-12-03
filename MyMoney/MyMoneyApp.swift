@@ -66,20 +66,44 @@ enum LoanAction: String, AppEnum {
     ]
 }
 
-struct QuickCategoryOptions: DynamicOptionsProvider {
-    @IntentParameterDependency<QuickAddIntent>(\.$entryType) var intent
-    func results() async throws -> [String] {
-        guard let kind = intent?.entryType else { return [] }
-        if kind == .income {
-            return ["Allowance", "Salary", "Freelance", "Business", "Gift", "Interest", "Refund", "Investment return", "Other"]
-        }
-        return ["College commute - Valsad Bardoli bus", "Local transport - auto/rikshaw",
-                "College food - meals", "Tea/coffee/snacks", "Stationary/printing",
-                "College projects/events", "Mobile recharge/data", "Personal care/grooming",
-                "Friends/social outings", "Clothing/accesories", "Entertainment/games",
-                "Health/medicines", "Subscriptions/apps", "Gifts/celebration",
-                "Household/miscellanous", "Other"]
-    }
+enum QuickCategory: String, AppEnum {
+    case collegeCommute = "College commute - Valsad Bardoli bus"
+    case localTransport = "Local transport - auto/rikshaw"
+    case collegeFood = "College food - meals"
+    case teaCoffeeSnacks = "Tea/coffee/snacks"
+    case stationaryPrinting = "Stationary/printing"
+    case collegeProjectsEvents = "College projects/events"
+    case mobileRechargeData = "Mobile recharge/data"
+    case personalCareGrooming = "Personal care/grooming"
+    case friendsSocialOutings = "Friends/social outings"
+    case clothingAccessories = "Clothing/accesories"
+    case entertainmentGames = "Entertainment/games"
+    case healthMedicines = "Health/medicines"
+    case subscriptionsApps = "Subscriptions/apps"
+    case giftsCelebration = "Gifts/celebration"
+    case householdMiscellaneous = "Household/miscellanous"
+    case allowance = "Allowance"
+    case salary = "Salary"
+    case freelance = "Freelance"
+    case business = "Business"
+    case gift = "Gift"
+    case interest = "Interest"
+    case refund = "Refund"
+    case investmentReturn = "Investment return"
+    case other = "Other"
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Category")
+    static var caseDisplayRepresentations: [QuickCategory: DisplayRepresentation] = [
+        .collegeCommute: "College commute - Valsad Bardoli bus", .localTransport: "Local transport - auto/rikshaw",
+        .collegeFood: "College food - meals", .teaCoffeeSnacks: "Tea/coffee/snacks",
+        .stationaryPrinting: "Stationary/printing", .collegeProjectsEvents: "College projects/events",
+        .mobileRechargeData: "Mobile recharge/data", .personalCareGrooming: "Personal care/grooming",
+        .friendsSocialOutings: "Friends/social outings", .clothingAccessories: "Clothing/accesories",
+        .entertainmentGames: "Entertainment/games", .healthMedicines: "Health/medicines",
+        .subscriptionsApps: "Subscriptions/apps", .giftsCelebration: "Gifts/celebration",
+        .householdMiscellaneous: "Household/miscellanous", .allowance: "Allowance",
+        .salary: "Salary", .freelance: "Freelance", .business: "Business", .gift: "Gift",
+        .interest: "Interest", .refund: "Refund", .investmentReturn: "Investment return", .other: "Other"
+    ]
 }
 
 struct QuickAddIntent: AppIntent {
@@ -88,7 +112,7 @@ struct QuickAddIntent: AppIntent {
 
     @Parameter(title: "Amount (₹)") var amount: Double
     @Parameter(title: "Entry type") var entryType: QuickEntryKind
-    @Parameter(title: "Category", optionsProvider: QuickCategoryOptions()) var category: String
+    @Parameter(title: "Category") var category: QuickCategory?
     @Parameter(title: "Person") var person: String?
     @Parameter(title: "Loan activity") var loanAction: LoanAction?
     @Parameter(title: "Discount (₹)") var discount: Double?
@@ -105,22 +129,20 @@ struct QuickAddIntent: AppIntent {
 
         switch entryType {
         case .expense, .income:
-            guard !category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw $category.needsValueError(IntentDialog("Choose a category."))
-            }
-            let validCategories = entryType == .income
-                ? ["Allowance", "Salary", "Freelance", "Business", "Gift", "Interest", "Refund", "Investment return", "Other"]
-                : ["College commute - Valsad Bardoli bus", "Local transport - auto/rikshaw",
-                   "College food - meals", "Tea/coffee/snacks", "Stationary/printing",
-                   "College projects/events", "Mobile recharge/data", "Personal care/grooming",
-                   "Friends/social outings", "Clothing/accesories", "Entertainment/games",
-                   "Health/medicines", "Subscriptions/apps", "Gifts/celebration",
-                   "Household/miscellanous", "Other"]
-            guard validCategories.contains(category) else {
+            let selectedCategory = try await $category.requestValue(IntentDialog("Choose a category."))
+            let incomeCategories = ["Allowance", "Salary", "Freelance", "Business", "Gift", "Interest", "Refund", "Investment return", "Other"]
+            let expenseCategories = ["College commute - Valsad Bardoli bus", "Local transport - auto/rikshaw",
+                "College food - meals", "Tea/coffee/snacks", "Stationary/printing",
+                "College projects/events", "Mobile recharge/data", "Personal care/grooming",
+                "Friends/social outings", "Clothing/accesories", "Entertainment/games",
+                "Health/medicines", "Subscriptions/apps", "Gifts/celebration",
+                "Household/miscellanous", "Other"]
+            let validCategories = entryType == .income ? incomeCategories : expenseCategories
+            guard validCategories.contains(selectedCategory.rawValue) else {
                 throw $category.needsValueError(IntentDialog("Choose a category for the selected entry type."))
             }
             savedType = entryType == .income ? "Income" : "Expense"
-            savedCategory = category
+            savedCategory = selectedCategory.rawValue
         case .loan:
             let selectedPerson = try await $person.requestValue(IntentDialog("Who is this loan activity with?"))
             let selectedAction = try await $loanAction.requestValue(IntentDialog("Choose the loan activity."))
