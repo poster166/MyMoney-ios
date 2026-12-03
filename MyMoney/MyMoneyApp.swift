@@ -63,7 +63,7 @@ struct NativeWebView: UIViewRepresentable {
 
         @objc private func syncPendingEntries() {
             guard isReady, let webView,
-                  let queue = UserDefaults.standard.array(forKey: quickQueueKey), !queue.isEmpty,
+                  let queue = UserDefaults.standard.array(forKey: quickQueueKey) as? [[String: Any]], !queue.isEmpty,
                   let data = try? JSONSerialization.data(withJSONObject: queue),
                   let json = String(data: data, encoding: .utf8) else { return }
 
@@ -198,14 +198,14 @@ struct QuickAddIntent: AppIntent {
                     ? "Enter the discount received, or say skip if there is none."
                     : "Enter the discount allowed, or say skip if there is none."
                 let enteredDiscount = try await $discount.requestValue(IntentDialog(stringLiteral: discountPrompt))
-                discountValue = enteredDiscount ?? 0
+                discountValue = enteredDiscount
                 guard discountValue.isFinite, discountValue >= 0, discountValue <= amountValue else {
                     return .result(dialog: "Enter a valid discount amount no greater than the repayment amount.")
                 }
             }
 
             let noteValue = try await $note.requestValue("Would you like to add an optional note? Say skip if you don't need one.")
-            saveQuickEntry(type: action.rawValue, amount: amountValue, person: cleanName, discount: discountValue, note: noteValue ?? "")
+            saveQuickEntry(type: action.rawValue, amount: amountValue, person: cleanName, discount: discountValue, note: noteValue)
         }
 
         return .result(dialog: "Saved to My Money.")
