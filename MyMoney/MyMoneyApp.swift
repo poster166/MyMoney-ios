@@ -47,10 +47,12 @@ struct NativeWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler {
         weak var webView: WKWebView?
         private var isReady = false
+
         override init() {
             super.init()
             NotificationCenter.default.addObserver(self, selector: #selector(syncPendingEntries), name: syncNotification, object: nil)
         }
+
         deinit { NotificationCenter.default.removeObserver(self) }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -110,6 +112,7 @@ private let incomeCategories = [
 
 struct QuickCategoryOptions: DynamicOptionsProvider {
     @IntentParameterDependency<QuickAddIntent>(\.$entryType) var intent
+
     func results() async throws -> [String] {
         switch intent?.entryType {
         case .expense: return expenseCategories
@@ -119,18 +122,27 @@ struct QuickCategoryOptions: DynamicOptionsProvider {
     }
 }
 
-private func saveQuickEntry(type: String, amount: Double, category: String, person: String = "", discount: Double = 0) {
+private func saveQuickEntry(type: String, amount: Double, category: String = "", person: String = "", discount: Double = 0, note: String = "") {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.timeZone = .current
     formatter.dateFormat = "yyyy-MM-dd"
+
     let entry: [String: Any] = [
-        "id": UUID().uuidString, "type": type, "amount": amount, "category": category,
-        "person": person, "discount": discount, "note": "", "date": formatter.string(from: Date())
+        "id": UUID().uuidString,
+        "type": type,
+        "amount": amount,
+        "category": category,
+        "person": person,
+        "discount": discount,
+        "note": note,
+        "date": formatter.string(from: Date())
     ]
+
     var queue = UserDefaults.standard.array(forKey: quickQueueKey) as? [[String: Any]] ?? []
     queue.append(entry)
     UserDefaults.standard.set(queue, forKey: quickQueueKey)
+    NotificationCenter.default.post(name: syncNotification, object: nil)
 }
 
 struct QuickAddIntent: AppIntent {
@@ -138,39 +150,55 @@ struct QuickAddIntent: AppIntent {
     static var description = IntentDescription("Add an expense, income or loan entry to My Money.")
     static var openAppWhenRun: Bool = true
 
-    @Parameter(title: "Entry type") var entryType: QuickEntryKind
-    @Parameter(title: "Amount (₹)") var amount: Double
+    @Parameter(title: "Amount (₹)") var amount: Double?
+    @Parameter(title: "Entry type") var entryType: QuickEntryKind?
     @Parameter(title: "Category", optionsProvider: QuickCategoryOptions()) var category: String?
     @Parameter(title: "Loan action") var loanAction: LoanAction?
     @Parameter(title: "Person") var person: String?
     @Parameter(title: "Discount (₹)") var discount: Double?
+    @Parameter(title: "Note") var note: String?
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard amount.isFinite, amount > 0 else {
+        let amountValue = try await $amount.requestValue("What is the amount?")
+        guard amountValue.isFinite, amountValue > 0 else {
             return .result(dialog: "Enter an amount greater than zero.")
         }
-        switch entryType {
+
+        let kind = try await $entryType.requestValue("Is this an expense, income or loan?")
+
+        switch kind {
         case .expense, .income:
-            let validCategories = entryType == .expense ? expenseCategories : incomeCategories
-            guard let selected = category, validCategories.contains(selected) else {
-                throw $category.requestValue("Choose a category for this entry.")
+            let selectedCategory = try await $category.requestValue("Choose the appropriate category.")
+            let allowed = kind == .expense ? expenseCategories : incomeCategories
+            guard allowed.contains(selectedCategory) else {
+                return .result(dialog: "Please choose a valid category for the selected entry type.")
             }
-            saveQuickEntry(type: entryType.rawValue, amount: amount, category: selected)
+            let noteValue = try await $note.requestValue("Would you like to add an optional note? Say skip if you don't need one.")
+            saveQuickEntry(type: kind.rawValue, amount: amountValue, category: selectedCategory, note: noteValue ?? "")
+
         case .loan:
-            guard let action = loanAction else {
-                throw $loanAction.requestValue("Choose a loan action.")
+            let action = try await $loanAction.requestValue("Is it money lent, money borrowed, repayment made or repayment received?")
+            let name = try await $person.requestValue("Who is the person?")
+            let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleanName.isEmpty else {
+                return .result(dialog: "Please provide the person's name.")
             }
-            guard let name = person?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
-                throw $person.requestValue("Enter the person's name.")
-            }
+
             let isRepayment = action == .repaymentMade || action == .repaymentReceived
-            let discountValue = discount ?? 0
-            guard discountValue.isFinite, discountValue >= 0 else {
-                return .result(dialog: "Enter a valid discount amount.")
+            var discountValue = 0.0
+            if isRepayment {
+                let enteredDiscount = try await $discount.requestValue("Enter the discount amount, or say skip if there is no discount.")
+                discountValue = enteredDiscount ?? 0
+                guard discountValue.isFinite, discountValue >= 0, discountValue <= amountValue else {
+                    return .result(dialog: "Enter a valid discount amount no greater than the repayment amount.")
+                }
             }
-            saveQuickEntry(type: action.rawValue, amount: amount, category: "", person: name, discount: isRepayment ? discountValue : 0)
+
+            let noteValue = try await $note.requestValue("Would you like to add an optional note? Say skip if you don't need one.")
+            saveQuickEntry(type: action.rawValue, amount: amountValue, person: cleanName, discount: discountValue, note: noteValue ?? "")
         }
-        return .result(dialog: "Saved. My Money is opening and will sync your entry.")
+
+        return .result(dialog: "Saved to My Money.")
     }
 }
 
@@ -178,7 +206,7 @@ struct MyMoneyShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: QuickAddIntent(),
-            phrases: ["Quick add an entry in \(.applicationName)", "Add an entry in \(.applicationName)"],
+            phrases: ["Quick add an entry in \\(.applicationName)"],
             shortTitle: "Quick Add",
             systemImageName: "plus.circle"
         )
