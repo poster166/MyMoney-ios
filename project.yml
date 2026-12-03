@@ -14,7 +14,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.poster166.mymoney
         PRODUCT_NAME: MyMoney
-        GENERATE_INFOPLIST_FILE: YES
+        GENERATE_INFOPLIST_FILE: YES\n        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: My Money
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SWIFT_VERSION: "5.9"
