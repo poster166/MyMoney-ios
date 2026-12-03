@@ -66,7 +66,7 @@ enum LoanAction: String, AppEnum {
 }
 
 struct QuickCategoryOptions: DynamicOptionsProvider {
-    @IntentParameterDependency<QuickAddIntent>(\\.$entryType) var intent
+    @IntentParameterDependency<QuickAddIntent>(\.$entryType) var intent
     func results() async throws -> [String] {
         guard let kind = intent?.entryType else { return [] }
         if kind == .income {
