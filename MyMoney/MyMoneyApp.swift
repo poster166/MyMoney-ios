@@ -69,7 +69,14 @@ struct NativeWebView: UIViewRepresentable {
 
             webView.evaluateJavaScript("window.receiveNativeEntries ? window.receiveNativeEntries(\(json)) : -1;") { result, error in
                 guard error == nil, let number = result as? NSNumber, number.intValue >= 0 else { return }
-                UserDefaults.standard.removeObject(forKey: quickQueueKey)
+                let syncedIDs = Set(queue.compactMap { $0["id"] as? String })
+                let latest = UserDefaults.standard.array(forKey: quickQueueKey) as? [[String: Any]] ?? []
+                let remaining = latest.filter { !(syncedIDs.contains($0["id"] as? String ?? "")) }
+                if remaining.isEmpty {
+                    UserDefaults.standard.removeObject(forKey: quickQueueKey)
+                } else {
+                    UserDefaults.standard.set(remaining, forKey: quickQueueKey)
+                }
             }
         }
     }
@@ -148,7 +155,7 @@ private func saveQuickEntry(type: String, amount: Double, category: String = "",
 struct QuickAddIntent: AppIntent {
     static var title: LocalizedStringResource = "Quick Add to My Money"
     static var description = IntentDescription("Add an expense, income or loan entry to My Money.")
-    static var openAppWhenRun: Bool = true
+    static var openAppWhenRun: Bool = false
 
     @Parameter(title: "Amount (₹)") var amount: Double?
     @Parameter(title: "Entry type") var entryType: QuickEntryKind?
