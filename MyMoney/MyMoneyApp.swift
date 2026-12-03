@@ -178,7 +178,7 @@ struct MyMoneyShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: QuickAddIntent(),
-            phrases: ["Quick add an entry in \\(.applicationName)", "Add an entry in \\(.applicationName)"],
+            phrases: ["Quick add an entry in \(.applicationName)", "Add an entry in \(.applicationName)"],
             shortTitle: "Quick Add",
             systemImageName: "plus.circle"
         )
