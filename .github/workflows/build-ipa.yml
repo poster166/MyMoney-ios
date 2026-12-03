@@ -12,8 +12,13 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install build dependencies
+        run: |
+          brew install xcodegen
+          python3 -m venv .venv
+          .venv/bin/pip install Pillow
+      - name: Generate dark app icon
+        run: .venv/bin/python scripts/create_app_icon.py
       - name: Generate Xcode project
         run: xcodegen generate
       - name: Build unsigned iOS app
